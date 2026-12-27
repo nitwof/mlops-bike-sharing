@@ -1,0 +1,24 @@
+# ClearML SDK dependency closure for Linux / Python 3.14.
+attrs==26.1.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+clearml==2.4.1
+furl==2.1.4
+idna==3.21
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+numpy==2.5.5
+orderedmultidict==1.0.2
+pathlib2==2.3.7.post1
+pillow==13.0.0
+psutil==7.2.2
+pyjwt==2.15.1
+pyparsing==3.3.3
+python-dateutil==4.0.0
+pyyaml==6.0.4
+referencing==0.37.0
+requests==2.34.2
+rpds-py==2026.9.1
+six==1.17.0
+tzdata==2026.6
+urllib3==2.8.0

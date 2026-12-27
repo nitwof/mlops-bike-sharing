@@ -1,0 +1,16 @@
+# Локальная конфигурация и учётные данные
+.env
+.env.*
+!.env.example
+clearml.conf
+
+# Локальная среда и восстанавливаемые файлы
+.venv/
+__pycache__/
+*.pyc
+
+# Данные и результаты запусков
+/data/
+/artifacts/
+/.clearml-local/
+/.review/

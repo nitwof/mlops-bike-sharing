@@ -1,0 +1,134 @@
+# ClearML Server 2.4.0: the upstream API, web UI, file store, and native databases.
+# No remote execution agent or Docker socket is needed for local SDK runs.
+x-clearml-server: &clearml-server clearml/server:2.4.0-722@sha256:5ec4aed2e40c619da63198c22e765a00b4e3e5c06081a9c0a4ae237df66fb7bb
+
+services:
+  clearml-api:
+    mem_limit: 1280m
+    memswap_limit: 1280m
+    image: *clearml-server
+    command: [apiserver]
+    environment:
+      CLEARML_ELASTIC_SERVICE_HOST: clearml-elastic
+      CLEARML_ELASTIC_SERVICE_PORT: '9200'
+      CLEARML_MONGODB_SERVICE_HOST: clearml-mongo
+      CLEARML_MONGODB_SERVICE_PORT: '27017'
+      CLEARML_REDIS_SERVICE_HOST: clearml-redis
+      CLEARML_REDIS_SERVICE_PORT: '6379'
+      CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+      CLEARML__apiserver__pre_populate__enabled: 'false'
+      CLEARML__secure__credentials__tests__user_key: ${CLEARML_API_ACCESS_KEY:-}
+      CLEARML__secure__credentials__tests__user_secret: ${CLEARML_API_SECRET_KEY:-}
+    depends_on:
+      clearml-elastic: {condition: service_healthy}
+      clearml-mongo: {condition: service_healthy}
+      clearml-redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/debug.ping', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    ports: ['127.0.0.1:18782:8008']
+    networks:
+      default:
+        aliases: [apiserver]
+    volumes:
+      - clearml-files-data:/mnt/fileserver
+      - clearml-logs:/var/log/clearml
+
+  clearml-web:
+    mem_limit: 192m
+    memswap_limit: 192m
+    image: *clearml-server
+    command: [webserver]
+    environment:
+      NGINX_APISERVER_ADDRESS: http://clearml-api:8008
+      NGINX_FILESERVER_ADDRESS: http://clearml-files:8081
+    depends_on:
+      clearml-api: {condition: service_healthy}
+      clearml-files: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1/', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    ports: ['127.0.0.1:18781:80']
+
+  clearml-files:
+    mem_limit: 256m
+    memswap_limit: 256m
+    image: *clearml-server
+    command: [fileserver]
+    environment:
+      CLEARML_REDIS_SERVICE_HOST: clearml-redis
+    depends_on:
+      clearml-api: {condition: service_healthy}
+    networks:
+      default:
+        aliases: [fileserver]
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    ports: ['127.0.0.1:18783:8081']
+    volumes:
+      - clearml-files-data:/mnt/fileserver
+      - clearml-logs:/var/log/clearml
+
+  clearml-elastic:
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    image: elasticsearch:8.19.9@sha256:dee84085936b5b5fc3a6d322ff7545c939f99269b2d94bf19ea4af968893bbc4
+    environment:
+      cluster.name: clearml
+      cluster.routing.allocation.disk.watermark.low: 20gb
+      cluster.routing.allocation.disk.watermark.high: 15gb
+      cluster.routing.allocation.disk.watermark.flood_stage: 10gb
+      discovery.type: single-node
+      node.name: clearml
+      node.store.allow_mmap: 'false'
+      xpack.security.enabled: 'false'
+      ES_JAVA_OPTS: '-Xms512m -Xmx512m'
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s']
+      interval: 3s
+      timeout: 3s
+      retries: 50
+    volumes:
+      - clearml-elastic-data:/usr/share/elasticsearch/data
+
+  clearml-mongo:
+    mem_limit: 640m
+    memswap_limit: 640m
+    image: mongo:8.0.15@sha256:f4d54619262ae3bc6a0a8efbebcef970b87b8ad70697479a75ce308a6f400158
+    command: [--setParameter, internalQueryMaxBlockingSortMemoryUsageBytes=196100200]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, 'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)']
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    volumes:
+      - clearml-mongo-data:/data/db
+      - clearml-mongo-config:/data/configdb
+
+  clearml-redis:
+    mem_limit: 192m
+    memswap_limit: 192m
+    image: redis:8.2.3@sha256:0908d9af26bf9b985e984a40a5eb82eed229b07a3317eee6843832c3cc3a9619
+    command: [redis-server, --appendonly, 'yes']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - clearml-redis-data:/data
+
+volumes:
+  clearml-files-data:
+  clearml-logs:
+  clearml-elastic-data:
+  clearml-mongo-data:
+  clearml-mongo-config:
+  clearml-redis-data:
