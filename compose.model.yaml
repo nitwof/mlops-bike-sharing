@@ -1,0 +1,18 @@
+name: mlops-bike-pilot
+services:
+  model:
+    image: mlops-bike-pilot-model:week3
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    user: "${PILOT_UID:-1000}:0"
+    read_only: true
+    ports:
+      - '127.0.0.1:18780:8780'
+    volumes:
+      - ./state:/project/state:ro
+    healthcheck:
+      test: [CMD, python, -B, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8780/ready', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 5

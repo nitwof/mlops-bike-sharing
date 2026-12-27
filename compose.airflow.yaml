@@ -1,0 +1,29 @@
+name: mlops-bike-pilot
+services:
+  airflow:
+    image: apache/airflow:slim-3.2.2-python3.12@sha256:5dd3b2282d1e1b708af1ecbdb67c33088a5e8df2da3a47bd44f0d06cc186f407
+    user: "${PILOT_UID:-1000}:0"
+    working_dir: /project
+    command: [standalone]
+    ports:
+      - '127.0.0.1:18784:8080'
+    environment:
+      AIRFLOW_HOME: /project/state/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /project/dags
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: '2'
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: 'pilot:admin'
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: '5'
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: '1'
+      AIRFLOW__SCHEDULER__SCHEDULER_IDLE_SLEEP_TIME: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: /project
+    volumes:
+      - ./bike:/project/bike:ro
+      - ./dags:/project/dags:ro
+      - ./scripts:/project/scripts:ro
+      - ./data/hour.csv:/project/data/hour.csv:ro
+      - ./state:/project/state
+      - ./pilot-evidence:/project/pilot-evidence

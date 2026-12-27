@@ -12,5 +12,12 @@ __pycache__/
 # Данные и результаты запусков
 /data/
 /artifacts/
+/state/
 /.clearml-local/
+/pilot-evidence/
+
+# Рабочие материалы преподавателя
 /.review/
+/PILOT.md
+/k3d/PILOT.md
+/scripts/measure.py

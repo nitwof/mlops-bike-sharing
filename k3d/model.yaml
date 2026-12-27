@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bike
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: bike
+  template:
+    metadata:
+      labels:
+        app: bike
+    spec:
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      containers:
+        - name: model
+          image: local/mlops-bike-k3d:weekly
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8780
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 1
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 96Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bike
+spec:
+  selector:
+    app: bike
+  ports:
+    - port: 8780
+      targetPort: http
